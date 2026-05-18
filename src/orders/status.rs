@@ -3,7 +3,7 @@
 #[derive(Clone,Debug,PartialEq,Eq,Copy)]
 pub enum OrderStatus{
     Open,
-    ParliallyFilled,
+    PartiallyFilled,
     Filled,
     Cancelled
 }

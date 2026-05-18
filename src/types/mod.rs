@@ -5,5 +5,6 @@ pub use common::{
     Price,
     Quantity,
     Timestamp,
-    Side
+    Side,
+    OrderLocation
 };
