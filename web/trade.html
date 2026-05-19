@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trade — दलाल Street</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/trade.css">
+    <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+
+<body class="trade">
+    <div class="cursor"></div>
+
+    <div class="trade-shell">
+        <nav class="trade-top">
+            <a href="/" class="brand">
+                <span class="devanagari">दलाल</span>
+                <span>Street</span>
+            </a>
+
+            <div class="center">
+                <select class="symbol-selector" id="symbol-selector"></select>
+                <div class="stats">
+                    <div class="stat"><span class="label">Last</span><span class="value" id="stat-last">—</span></div>
+                    <div class="stat"><span class="label">24h</span><span class="value" id="stat-change">—</span></div>
+                    <div class="stat"><span class="label">Bid</span><span class="value up" id="stat-bid">—</span></div>
+                    <div class="stat"><span class="label">Ask</span><span class="value down" id="stat-ask">—</span></div>
+                    <div class="stat"><span class="label">Spread</span><span class="value" id="stat-spread">—</span></div>
+                </div>
+            </div>
+
+            <div class="right">
+                <div class="ws-indicator" id="ws-ind">
+                    <span class="led"></span>
+                    <span id="ws-text">connecting</span>
+                </div>
+                <div class="user-chip">
+                    <span class="avatar" id="avatar">·</span>
+                    <span id="username-label">—</span>
+                </div>
+                <button class="signout" id="signout">Sign out</button>
+            </div>
+        </nav>
+
+        <div class="trade-body">
+            <section class="panel" id="orderbook">
+                <div class="panel-head">
+                    <h3>Order Book</h3>
+                    <span class="meta" id="ob-symbol">—</span>
+                </div>
+                <div class="ob-cols">
+                    <span>Price</span>
+                    <span>Qty</span>
+                    <span>Total</span>
+                </div>
+                <div class="ob-asks" id="asks-list"></div>
+                <div class="ob-spread">
+                    <div>
+                        <div class="last" id="ob-last">—</div>
+                        <div class="small">Last</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div id="ob-spread-val" class="spread-val">—</div>
+                        <div class="small">Spread</div>
+                    </div>
+                </div>
+                <div class="ob-bids" id="bids-list"></div>
+            </section>
+
+            <section class="center-stack">
+                <div class="panel" id="chart-panel">
+                    <div class="panel-head chart-head">
+                        <div class="chart-left">
+                            <h3 id="chart-symbol">—</h3>
+                            <span class="chart-name" id="chart-name">—</span>
+                        </div>
+                        <div class="chart-right">
+                            <span class="chart-price" id="chart-price">—</span>
+                            <span class="chart-change" id="chart-change">—</span>
+                        </div>
+                        <div class="chart-timeframes" id="chart-timeframes">
+                            <button class="tf" data-tf="1m">1m</button>
+                            <button class="tf active" data-tf="5m">5m</button>
+                            <button class="tf" data-tf="15m">15m</button>
+                            <button class="tf" data-tf="1h">1h</button>
+                        </div>
+                    </div>
+                    <div class="chart-host" id="chart-host"></div>
+                </div>
+
+                <div class="panel" id="bottom-tabs">
+                    <div class="tabs-head">
+                        <div class="tabs" id="bottom-tab-toggle">
+                            <button class="tab active" data-tab="trades">Recent Trades</button>
+                            <button class="tab" data-tab="orders">My Orders <span class="count" id="my-orders-count"></span></button>
+                        </div>
+                        <span class="meta" id="bottom-meta">live</span>
+                    </div>
+                    <div class="tab-pane active" id="tab-trades">
+                        <div class="feed-cols">
+                            <span>Price</span>
+                            <span>Qty</span>
+                            <span>Time</span>
+                        </div>
+                        <div class="tab-body" id="trades-list"></div>
+                    </div>
+                    <div class="tab-pane" id="tab-orders">
+                        <div class="tab-body" id="orders-list"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel" id="order-form-panel">
+                <div class="panel-head">
+                    <h3>Place Order</h3>
+                    <span class="meta" id="form-symbol">—</span>
+                </div>
+                <form id="order-form">
+                    <div class="form-ok" id="form-ok"></div>
+                    <div class="form-error" id="form-error"></div>
+                    <div class="side-toggle" id="side-toggle">
+                        <button type="button" class="buy active" data-side="buy">Buy</button>
+                        <button type="button" class="sell" data-side="sell">Sell</button>
+                    </div>
+                    <div class="type-pills" id="type-pills">
+                        <button type="button" class="active" data-type="limit">Limit</button>
+                        <button type="button" data-type="market">Market</button>
+                        <button type="button" data-type="ioc">IOC</button>
+                        <button type="button" data-type="fok">FOK</button>
+                        <button type="button" data-type="postonly">Post-Only</button>
+                    </div>
+                    <div class="input-row" id="price-row">
+                        <label>Price</label>
+                        <input type="number" id="price" min="1" step="1" placeholder="0">
+                    </div>
+                    <div class="input-row">
+                        <label>Quantity</label>
+                        <input type="number" id="quantity" min="1" step="1" placeholder="0" required>
+                    </div>
+                    <div class="input-row">
+                        <label>Total</label>
+                        <input type="text" id="total" disabled placeholder="—">
+                    </div>
+                    <div class="quick-fills" id="quick-fills">
+                        <button type="button" data-pct="25">25%</button>
+                        <button type="button" data-pct="50">50%</button>
+                        <button type="button" data-pct="75">75%</button>
+                        <button type="button" data-pct="100">Max</button>
+                    </div>
+                    <button type="submit" class="submit buy" id="submit-order">
+                        <span id="submit-label">Buy</span>
+                    </button>
+                    <div class="form-hint">Click any order book row to autofill its price.</div>
+                </form>
+            </section>
+        </div>
+    </div>
+
+    <script type="module" src="/js/cursor.js"></script>
+    <script type="module" src="/js/trade.js"></script>
+</body>
+
+</html>
