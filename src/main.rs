@@ -6,7 +6,7 @@ use tokio::signal;
 use tracing::info;
 use tracing_subscriber::EnvFilter;
 
-use cex::{feed, router, sim, AppConfig, AppState, Db, JwtConfig, MatchingEngine};
+use cex::{AppConfig, AppState, Db, JwtConfig, MatchingEngine, feed, router, sim};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -22,7 +22,20 @@ async fn main() -> anyhow::Result<()> {
     let jwt = JwtConfig::from_env()?;
     info!(bind_addr = %cfg.bind_addr, symbols = ?cfg.symbols, "starting cex");
 
-    let db = Db::connect(&cfg.database_url).await?;
+    let db = match Db::connect(&cfg.database_url).await {
+        Ok(db) => db,
+        Err(e) => {
+            let host =
+                cex::db_host(&cfg.database_url).unwrap_or_else(|| "(unknown host)".to_string());
+            anyhow::bail!(
+                "cannot reach database at {host}: {e}\n\
+                 \x20 hints: (1) check DNS can resolve {host} (`nslookup {host}`)\n\
+                 \x20 (2) Neon needs `sslmode=require` and, without TLS SNI,\n\
+                 \x20 `options=endpoint%3D<endpoint-id>`\n\
+                 \x20 (3) make sure DATABASE_URL in .env has no quotes or trailing CR"
+            );
+        }
+    };
     info!("db connected, schema ensured");
 
     let mut engine = MatchingEngine::new(cfg.symbols.clone());
@@ -53,11 +66,7 @@ async fn main() -> anyhow::Result<()> {
         .map(PathBuf::from)
         .or_else(|| {
             let p = std::env::current_dir().ok()?.join("web");
-            if p.is_dir() {
-                Some(p)
-            } else {
-                None
-            }
+            if p.is_dir() { Some(p) } else { None }
         });
     if let Some(d) = &web_dir {
         info!(path = %d.display(), "serving static frontend");
@@ -77,7 +86,9 @@ async fn main() -> anyhow::Result<()> {
 
 async fn shutdown_signal() {
     let ctrl_c = async {
-        signal::ctrl_c().await.expect("failed to install ctrl+c handler");
+        signal::ctrl_c()
+            .await
+            .expect("failed to install ctrl+c handler");
     };
 
     #[cfg(unix)]

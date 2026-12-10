@@ -1,5 +1,5 @@
-use axum::extract::State;
 use axum::Json;
+use axum::extract::State;
 use serde::{Deserialize, Serialize};
 
 use crate::api::state::AppState;
@@ -23,18 +23,21 @@ pub struct AuthResponse {
 fn validate(req: &AuthRequest) -> ExchangeResult<()> {
     let u = req.username.trim();
     if u.len() < 3 || u.len() > 32 {
-        return Err(ExchangeError::InvalidOrder(
-            "username must be 3-32 chars".into(),
+        return Err(ExchangeError::Validation(
+            "username must be 3-32 characters".into(),
         ));
     }
-    if !u.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
-        return Err(ExchangeError::InvalidOrder(
+    if !u
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err(ExchangeError::Validation(
             "username may contain only letters, digits, _ or -".into(),
         ));
     }
     if req.password.len() < 8 {
-        return Err(ExchangeError::InvalidOrder(
-            "password must be at least 8 chars".into(),
+        return Err(ExchangeError::Validation(
+            "password must be at least 8 characters".into(),
         ));
     }
     Ok(())
@@ -62,11 +65,10 @@ pub async fn login(
 ) -> ExchangeResult<Json<AuthResponse>> {
     let username = req.username.trim().to_string();
     let found = state.db.find_user_by_username(&username).await?;
-    let (user_id, hash) = found.ok_or_else(|| {
-        ExchangeError::InvalidOrder("invalid username or password".into())
-    })?;
+    let (user_id, hash) =
+        found.ok_or_else(|| ExchangeError::Unauthorized("invalid username or password".into()))?;
     if !verify_password(&req.password, &hash) {
-        return Err(ExchangeError::InvalidOrder(
+        return Err(ExchangeError::Unauthorized(
             "invalid username or password".into(),
         ));
     }

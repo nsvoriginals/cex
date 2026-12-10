@@ -9,7 +9,7 @@ use tracing::debug;
 use crate::api::state::AppState;
 use crate::engine::NewOrderRequest;
 use crate::events::MarketEvent;
-use crate::orders::OrderType;
+use crate::orders::{OrderStatus, OrderType};
 use crate::services;
 use crate::types::{OrderId, Side, UserId};
 
@@ -25,12 +25,16 @@ async fn run_simulator(state: AppState, symbols: Vec<String>) {
     let mut tick = interval(Duration::from_millis(900));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
-    let mut live_orders: std::collections::HashMap<String, VecDeque<OrderId>> =
-        symbols.iter().map(|s| (s.clone(), VecDeque::new())).collect();
+    let mut live_orders: std::collections::HashMap<String, VecDeque<OrderId>> = symbols
+        .iter()
+        .map(|s| (s.clone(), VecDeque::new()))
+        .collect();
 
     loop {
         tick.tick().await;
-        if symbols.is_empty() { continue; }
+        if symbols.is_empty() {
+            continue;
+        }
 
         let symbol = symbols[rng.gen_range(0..symbols.len())].clone();
 
@@ -38,19 +42,33 @@ async fn run_simulator(state: AppState, symbols: Vec<String>) {
             let engine = state.engine.lock().await;
             engine.ticker(&symbol).map(|t| t.last)
         };
-        let Some(last) = last_price else { continue; };
+        let Some(last) = last_price else {
+            continue;
+        };
         let last_u64 = last.round() as u64;
-        if last_u64 < 10 { continue; }
+        if last_u64 < 10 {
+            continue;
+        }
 
         if let Some(queue) = live_orders.get_mut(&symbol) {
             while queue.len() >= MAX_LIVE_ORDERS_PER_SYMBOL {
                 if let Some(oldest) = queue.pop_front() {
-                    let res = {
+                    let cancelled = {
                         let mut engine = state.engine.lock().await;
-                        engine.cancel_order(&symbol, oldest)
+                        match engine.cancel_order(&symbol, oldest) {
+                            Ok(order) => {
+                                // Persist under the engine lock so this write
+                                // cannot overwrite a newer fill snapshot.
+                                if state.db.upsert_order(&order).await.is_ok() {
+                                    Some(order)
+                                } else {
+                                    None
+                                }
+                            }
+                            Err(_) => None,
+                        }
                     };
-                    if let Ok(order) = res {
-                        let _ = state.db.upsert_order(&order).await;
+                    if let Some(order) = cancelled {
                         let _ = state.events.send(MarketEvent::OrderUpdate {
                             user_id: order.user_id,
                             order,
@@ -69,17 +87,16 @@ async fn run_simulator(state: AppState, symbols: Vec<String>) {
             place_market(&mut rng, &symbol, last_u64)
         };
 
-        services::publish_orderbook_update(&state, &symbol).await;
-
         for req in actions {
             match services::execute_place(&state, req).await {
                 Ok(out) => {
-                    if let Some(queue) = live_orders.get_mut(&symbol) {
-                        if out.order.status == crate::orders::OrderStatus::Open
-                            || out.order.status == crate::orders::OrderStatus::PartiallyFilled
-                        {
-                            queue.push_back(out.order.id);
-                        }
+                    if let Some(queue) = live_orders.get_mut(&symbol)
+                        && matches!(
+                            out.order.status,
+                            OrderStatus::Open | OrderStatus::PartiallyFilled
+                        )
+                    {
+                        queue.push_back(out.order.id);
                     }
                 }
                 Err(e) => debug!(?e, "sim: place failed"),
@@ -119,17 +136,35 @@ fn place_aggressive(rng: &mut SmallRng, symbol: &str, last: u64) -> Vec<NewOrder
 
 fn place_market(rng: &mut SmallRng, symbol: &str, last: u64) -> Vec<NewOrderRequest> {
     let qty = sim_qty(rng, last) / 4;
-    let side = if rng.gen_bool(0.5) { Side::Buy } else { Side::Sell };
+    let side = if rng.gen_bool(0.5) {
+        Side::Buy
+    } else {
+        Side::Sell
+    };
     vec![req(symbol, side, OrderType::Market, qty.max(1), 0)]
 }
 
 fn sim_qty(rng: &mut SmallRng, last: u64) -> u64 {
     let target_inr = rng.gen_range(50_000u64..1_500_000u64);
-    let q = if last == 0 { target_inr } else { (target_inr / last.max(1)).max(1) };
-    if q > 100_000 { rng.gen_range(1u64..50) } else { q }
+    let q = if last == 0 {
+        target_inr
+    } else {
+        (target_inr / last.max(1)).max(1)
+    };
+    if q > 100_000 {
+        rng.gen_range(1u64..50)
+    } else {
+        q
+    }
 }
 
-fn req(symbol: &str, side: Side, order_type: OrderType, quantity: u64, price: u64) -> NewOrderRequest {
+fn req(
+    symbol: &str,
+    side: Side,
+    order_type: OrderType,
+    quantity: u64,
+    price: u64,
+) -> NewOrderRequest {
     NewOrderRequest {
         user_id: BOT_USER_ID,
         symbol: symbol.to_string(),

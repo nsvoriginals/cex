@@ -1,103 +1,30 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#EFEAE3">
+    <meta name="description" content="दलाल Street — an open order book for INR crypto pairs and global forex.">
     <title>दलाल Street</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/locomotive-scroll@3.5.4/dist/locomotive-scroll.css">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;300;400;500;600;700;800&family=Noto+Sans+Devanagari:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/base.css">
     <link rel="stylesheet" href="/css/landing.css">
+    <link rel="stylesheet" href="/css/auth.css">
+    <link rel="stylesheet" href="/css/trade.css">
 </head>
-
 <body>
-    <div class="cursor"></div>
+    <div class="cursor" aria-hidden="true">
+        <span class="cursor-dot"></span>
+        <span class="cursor-ring"></span>
+    </div>
+    <div class="page-transition" aria-hidden="true"></div>
+    <div id="app"></div>
 
-    <nav class="top">
-        <a href="/" class="brand">
-            <span class="devanagari">दलाल</span>
-            <span>Street</span>
-        </a>
-        <div class="links">
-            <a href="#about">About</a>
-            <a href="#markets">Markets</a>
-            <a href="/auth.html">Sign in</a>
-        </div>
-        <div class="dot"></div>
-    </nav>
-
-    <main class="main" data-scroll-container>
-        <section class="page1" data-scroll-section>
-            <div class="eyebrow"> Open order book</div>
-            <h1 class="line-one"><span class="devanagari">दलाल</span> street</h1>
-            <h2 class="line-two">in motion</h2>
-            <p class="lead">Real prices. Real depth. Trade INR pairs and global forex on one screen.</p>
-            <div class="meta-row">
-                <div class="left">
-                    <span>5 spot pairs</span>
-                    <span>3 forex feeds</span>
-                    <span>Live book</span>
-                </div>
-                <span class="scroll-cue">Scroll <span class="arrow"></span></span>
-            </div>
-        </section>
-
-        <section class="marquee" data-scroll-section>
-            <div class="track" id="marquee-track"></div>
-        </section>
-
-        <section class="page2" id="about" data-scroll-section>
-            <div class="label">— What it is</div>
-            <div class="grid">
-                <h2>An open book. No dark pools.</h2>
-                <div class="right">
-                    <p>Every bid. Every ask. In the open.</p>
-                    <p>Limit, market, IOC, FOK, post-only — match against live order books on five INR-quoted spot pairs, with reference prices for global forex.</p>
-                    <div class="actions">
-                        <a href="/auth.html" class="btn solid">Open account</a>
-                        <a href="#markets" class="btn">See markets</a>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="page3" id="markets" data-scroll-section>
-            <div class="head">
-                <h2>Live markets.</h2>
-                <p class="note">Real prices from Binance &amp; ECB. Updated continuously.</p>
-            </div>
-            <div class="rows" id="markets-rows">
-                <div class="row"><span class="name">Loading…</span></div>
-            </div>
-        </section>
-
-        <section class="page4" data-scroll-section>
-            <div class="label">— Begin</div>
-            <h2>Place your first order on <span class="accent devanagari">दलाल</span> Street.</h2>
-            <div class="cta">
-                <a href="/auth.html" class="btn solid">Sign up</a>
-                <a href="/auth.html" class="btn">Sign in</a>
-            </div>
-        </section>
-
-        <footer class="bottom" data-scroll-section>
-            <div class="brand-mark">
-                <span class="devanagari">दलाल</span>
-                <span>Street</span>
-            </div>
-            <div>Made with &#10084; by nsvoriginals</div>
-            <div>Built for learning. Not for real money.</div>
-        </footer>
-    </main>
-
-    <script src="https://cdn.jsdelivr.net/npm/locomotive-scroll@3.5.4/dist/locomotive-scroll.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
-    <script type="module" src="/js/cursor.js"></script>
-    <script type="module" src="/js/landing.js"></script>
+    <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+    <script type="module" src="/js/app.js"></script>
 </body>
-
 </html>

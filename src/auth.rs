@@ -1,12 +1,14 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use argon2::password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use argon2::Argon2;
+use argon2::password_hash::{
+    PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng,
+};
 use axum::extract::FromRequestParts;
-use axum::http::request::Parts;
 use axum::http::StatusCode;
+use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
-use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
+use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use serde::{Deserialize, Serialize};
 
 use crate::api::state::AppState;
@@ -21,8 +23,8 @@ pub struct JwtConfig {
 
 impl JwtConfig {
     pub fn from_env() -> anyhow::Result<Self> {
-        let secret = std::env::var("JWT_SECRET")
-            .map_err(|_| anyhow::anyhow!("JWT_SECRET not set"))?;
+        let secret =
+            std::env::var("JWT_SECRET").map_err(|_| anyhow::anyhow!("JWT_SECRET not set"))?;
         if secret.len() < 16 {
             return Err(anyhow::anyhow!("JWT_SECRET must be at least 16 chars"));
         }
@@ -63,7 +65,11 @@ pub fn verify_password(password: &str, hash: &str) -> bool {
         .is_ok()
 }
 
-pub fn issue_token(cfg: &JwtConfig, user_id: UserId, username: &str) -> Result<String, ExchangeError> {
+pub fn issue_token(
+    cfg: &JwtConfig,
+    user_id: UserId,
+    username: &str,
+) -> Result<String, ExchangeError> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|e| ExchangeError::Internal(format!("clock: {e}")))?
@@ -122,7 +128,10 @@ impl IntoResponse for AuthError {
 impl FromRequestParts<AppState> for AuthUser {
     type Rejection = AuthError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
         let header = parts
             .headers
             .get(axum::http::header::AUTHORIZATION)
@@ -135,6 +144,9 @@ impl FromRequestParts<AppState> for AuthUser {
             .trim();
 
         let claims = decode_token(&state.jwt, token)?;
+        if claims.sub <= 0 {
+            return Err(AuthError::InvalidToken);
+        }
         Ok(AuthUser {
             user_id: claims.sub as UserId,
             username: claims.username,

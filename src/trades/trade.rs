@@ -15,6 +15,7 @@ pub struct Trade {
 }
 
 impl Trade {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: TradeId,
         symbol: Symbol,

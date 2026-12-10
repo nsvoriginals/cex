@@ -22,6 +22,10 @@ pub struct OrderLocation {
 
 impl OrderLocation {
     pub fn new(symbol: Symbol, side: Side, price: Price) -> Self {
-        Self { symbol, side, price }
+        Self {
+            symbol,
+            side,
+            price,
+        }
     }
 }

@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use tokio::sync::{broadcast, Mutex};
+use tokio::sync::{Mutex, broadcast};
 
 use crate::auth::JwtConfig;
 use crate::db::Db;

@@ -13,13 +13,13 @@ pub mod sim;
 pub mod trades;
 pub mod types;
 
-pub use api::{router, AppState};
+pub use api::{AppState, router};
 pub use auth::JwtConfig;
-pub use config::AppConfig;
+pub use config::{AppConfig, db_host, normalize_database_url};
 pub use db::Db;
 pub use engine::{MatchingEngine, NewOrderRequest, Ticker};
 pub use error::{ExchangeError, ExchangeResult};
-pub use events::{Event, EventBus, MarketEvent};
+pub use events::MarketEvent;
 pub use orderbook::OrderBook;
 pub use orders::{Order, OrderStatus, OrderType};
 pub use trades::Trade;

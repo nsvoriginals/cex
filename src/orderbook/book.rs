@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
 use super::level::PriceLevel;
-use crate::events::{Event, EventBus};
 use crate::orders::{Order, OrderStatus, OrderType};
 use crate::trades::Trade;
 use crate::types::{OrderId, Price, Side, Symbol};
@@ -11,7 +10,6 @@ pub struct OrderBook {
     pub symbol: Symbol,
     pub bids: BTreeMap<Price, PriceLevel>,
     pub asks: BTreeMap<Price, PriceLevel>,
-    pub event_bus: EventBus,
     pub order_index: HashMap<OrderId, (Side, Price)>,
     pub last_price: Option<Price>,
 }
@@ -22,7 +20,6 @@ impl OrderBook {
             symbol,
             bids: BTreeMap::new(),
             asks: BTreeMap::new(),
-            event_bus: EventBus::new(),
             order_index: HashMap::new(),
             last_price: None,
         }
@@ -78,11 +75,15 @@ impl OrderBook {
         }
 
         removed.status = OrderStatus::Cancelled;
-        self.event_bus.publish(Event::OrderCancelled(removed.id));
         Some(removed)
     }
 
-    fn can_match(taker_side: Side, taker_price: Price, best_price: Price, order_type: OrderType) -> bool {
+    fn can_match(
+        taker_side: Side,
+        taker_price: Price,
+        best_price: Price,
+        order_type: OrderType,
+    ) -> bool {
         if matches!(order_type, OrderType::Market) {
             return true;
         }
@@ -97,23 +98,31 @@ impl OrderBook {
             Side::Buy => self
                 .asks
                 .iter()
-                .take_while(|(p, _)| matches!(order.order_type, OrderType::Market) || **p <= order.price)
-                .map(|(_, lvl)| lvl.total_quantity)
-                .sum(),
+                .take_while(|(p, _)| {
+                    matches!(order.order_type, OrderType::Market) || **p <= order.price
+                })
+                .fold(0u64, |acc, (_, lvl)| acc.saturating_add(lvl.total_quantity)),
             Side::Sell => self
                 .bids
                 .iter()
                 .rev()
-                .take_while(|(p, _)| matches!(order.order_type, OrderType::Market) || **p >= order.price)
-                .map(|(_, lvl)| lvl.total_quantity)
-                .sum(),
+                .take_while(|(p, _)| {
+                    matches!(order.order_type, OrderType::Market) || **p >= order.price
+                })
+                .fold(0u64, |acc, (_, lvl)| acc.saturating_add(lvl.total_quantity)),
         }
     }
 
     fn would_cross(&self, order: &Order) -> bool {
         match order.side {
-            Side::Buy => self.best_ask().map(|l| order.price >= l.price).unwrap_or(false),
-            Side::Sell => self.best_bid().map(|l| order.price <= l.price).unwrap_or(false),
+            Side::Buy => self
+                .best_ask()
+                .map(|l| order.price >= l.price)
+                .unwrap_or(false),
+            Side::Sell => self
+                .best_bid()
+                .map(|l| order.price <= l.price)
+                .unwrap_or(false),
         }
     }
 
@@ -144,9 +153,6 @@ impl OrderBook {
             let (filled, trades, touched) =
                 level.match_order(&symbol, order, order.remaining, next_trade_id);
 
-            for trade in &trades {
-                self.event_bus.publish(Event::TradeExecuted(trade.clone()));
-            }
             for maker in &touched {
                 if matches!(maker.status, OrderStatus::Filled) {
                     self.order_index.remove(&maker.id);
@@ -181,8 +187,6 @@ impl OrderBook {
         mut order: Order,
         next_trade_id: &mut u128,
     ) -> (Order, Vec<Trade>, Vec<Order>) {
-        self.event_bus.publish(Event::OrderPlaced(order.clone()));
-
         if matches!(order.order_type, OrderType::PostOnly) && self.would_cross(&order) {
             order.status = OrderStatus::Rejected;
             return (order, Vec::new(), Vec::new());
@@ -198,12 +202,12 @@ impl OrderBook {
         let (trades, makers) = self.match_order(&mut order, next_trade_id);
 
         match order.order_type {
-            OrderType::Market | OrderType::Ioc | OrderType::Fok | OrderType::PostOnly => {
+            OrderType::Market | OrderType::Ioc | OrderType::Fok => {
                 if order.remaining > 0 && !matches!(order.status, OrderStatus::Filled) {
                     order.status = OrderStatus::Cancelled;
                 }
             }
-            OrderType::Limit => {
+            OrderType::Limit | OrderType::PostOnly => {
                 if order.remaining > 0 {
                     self.add_resting(order.clone());
                 }

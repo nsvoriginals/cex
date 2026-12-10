@@ -2,7 +2,16 @@ const TOKEN_KEY = 'cex.token';
 const USER_KEY = 'cex.user';
 
 export function getToken() { return localStorage.getItem(TOKEN_KEY); }
-export function getUser() { const r = localStorage.getItem(USER_KEY); return r ? JSON.parse(r) : null; }
+export function getUser() {
+    const raw = localStorage.getItem(USER_KEY);
+    if (!raw) return null;
+    try {
+        return JSON.parse(raw);
+    } catch (_) {
+        localStorage.removeItem(USER_KEY);
+        return null;
+    }
+}
 export function setSession(token, user) {
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
@@ -19,14 +28,31 @@ async function request(path, { method = 'GET', body, auth = false } = {}) {
         if (!token) throw new ApiError('not authenticated', 401);
         headers.authorization = `Bearer ${token}`;
     }
-    const res = await fetch(path, {
-        method,
-        headers,
-        body: body ? JSON.stringify(body) : undefined,
-    });
+
+    let res;
+    try {
+        res = await fetch(path, {
+            method,
+            headers,
+            body: body ? JSON.stringify(body) : undefined,
+        });
+    } catch (_) {
+        throw new ApiError('network error - is the server running?', 0);
+    }
+
     const text = await res.text();
-    const json = text ? JSON.parse(text) : null;
-    if (!res.ok) throw new ApiError(json?.error || res.statusText, res.status);
+    let json = null;
+    if (text) {
+        try {
+            json = JSON.parse(text);
+        } catch (_) {
+            json = null;
+        }
+    }
+
+    if (!res.ok) {
+        throw new ApiError(json?.error || res.statusText || `request failed (${res.status})`, res.status);
+    }
     return json;
 }
 

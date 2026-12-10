@@ -1,6 +1,6 @@
+use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use serde_json::json;
 use thiserror::Error;
 
@@ -18,6 +18,18 @@ pub enum ExchangeError {
     #[error("invalid order: {0}")]
     InvalidOrder(String),
 
+    #[error("{0}")]
+    Validation(String),
+
+    #[error("{0}")]
+    Unauthorized(String),
+
+    #[error("{0}")]
+    Forbidden(String),
+
+    #[error("{0}")]
+    Conflict(String),
+
     #[error("internal error: {0}")]
     Internal(String),
 }
@@ -25,8 +37,15 @@ pub enum ExchangeError {
 impl ExchangeError {
     pub fn status(&self) -> StatusCode {
         match self {
-            ExchangeError::UnknownSymbol(_) | ExchangeError::OrderNotFound(_) => StatusCode::NOT_FOUND,
-            ExchangeError::OrderRejected(_) | ExchangeError::InvalidOrder(_) => StatusCode::BAD_REQUEST,
+            ExchangeError::UnknownSymbol(_) | ExchangeError::OrderNotFound(_) => {
+                StatusCode::NOT_FOUND
+            }
+            ExchangeError::OrderRejected(_)
+            | ExchangeError::InvalidOrder(_)
+            | ExchangeError::Validation(_) => StatusCode::BAD_REQUEST,
+            ExchangeError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
+            ExchangeError::Forbidden(_) => StatusCode::FORBIDDEN,
+            ExchangeError::Conflict(_) => StatusCode::CONFLICT,
             ExchangeError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }

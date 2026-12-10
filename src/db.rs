@@ -1,5 +1,5 @@
-use sqlx::postgres::{PgPool, PgPoolOptions};
 use sqlx::Row;
+use sqlx::postgres::{PgPool, PgPoolOptions};
 
 use crate::error::{ExchangeError, ExchangeResult};
 use crate::orders::{Order, OrderStatus, OrderType};
@@ -52,6 +52,32 @@ pub struct Db {
 
 impl Db {
     pub async fn connect(url: &str) -> ExchangeResult<Self> {
+        match Self::open(url).await {
+            Ok(pool) => Ok(Self { pool }),
+            Err(e) if is_resolver_failure(&e) => {
+                let host = crate::config::db_host(url)
+                    .ok_or_else(|| ExchangeError::Internal(format!("db connect: {e}")))?;
+                tracing::warn!(%host, "system DNS could not resolve the database host; retrying via DNS-over-HTTPS");
+                match resolve_host_doh(&host).await {
+                    Some(ip) => {
+                        let alt = crate::config::db_url_with_host(url, &ip);
+                        tracing::debug!(
+                            %host,
+                            %ip,
+                            params = %alt.split_once('?').map_or("", |(_, q)| q),
+                            "connecting to database by address"
+                        );
+                        let pool = Self::open(&alt).await?;
+                        Ok(Self { pool })
+                    }
+                    None => Err(e),
+                }
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    async fn open(url: &str) -> ExchangeResult<PgPool> {
         let pool = PgPoolOptions::new()
             .max_connections(8)
             .acquire_timeout(std::time::Duration::from_secs(10))
@@ -64,7 +90,7 @@ impl Db {
             .await
             .map_err(|e| ExchangeError::Internal(format!("db migrate: {e}")))?;
 
-        Ok(Self { pool })
+        Ok(pool)
     }
 
     pub async fn upsert_order(&self, order: &Order) -> ExchangeResult<()> {
@@ -150,19 +176,18 @@ impl Db {
     }
 
     pub async fn create_user(&self, username: &str, password_hash: &str) -> ExchangeResult<UserId> {
-        let row = sqlx::query(
-            "INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id",
-        )
-        .bind(username)
-        .bind(password_hash)
-        .fetch_one(&self.pool)
-        .await
-        .map_err(|e| match &e {
-            sqlx::Error::Database(db) if db.constraint() == Some("users_username_key") => {
-                ExchangeError::InvalidOrder("username already taken".into())
-            }
-            _ => ExchangeError::Internal(format!("create_user: {e}")),
-        })?;
+        let row =
+            sqlx::query("INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id")
+                .bind(username)
+                .bind(password_hash)
+                .fetch_one(&self.pool)
+                .await
+                .map_err(|e| match &e {
+                    sqlx::Error::Database(db) if db.constraint() == Some("users_username_key") => {
+                        ExchangeError::Conflict("username already taken".into())
+                    }
+                    _ => ExchangeError::Internal(format!("create_user: {e}")),
+                })?;
         let id: i64 = row.try_get("id").map_err(map_decode)?;
         Ok(id as UserId)
     }
@@ -186,11 +211,7 @@ impl Db {
         }
     }
 
-    pub async fn orders_for_user(
-        &self,
-        user_id: UserId,
-        limit: i64,
-    ) -> ExchangeResult<Vec<Order>> {
+    pub async fn orders_for_user(&self, user_id: UserId, limit: i64) -> ExchangeResult<Vec<Order>> {
         let rows = sqlx::query(
             "SELECT id,user_id,symbol,side,order_type,price,quantity,remaining,status,ts_ms \
              FROM orders WHERE user_id = $1 ORDER BY ts_ms DESC LIMIT $2",
@@ -281,13 +302,12 @@ impl Db {
     }
 
     pub async fn last_price(&self, symbol: &str) -> ExchangeResult<Option<u64>> {
-        let row = sqlx::query(
-            "SELECT price FROM trades WHERE symbol = $1 ORDER BY ts_ms DESC LIMIT 1",
-        )
-        .bind(symbol)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|e| ExchangeError::Internal(format!("last_price: {e}")))?;
+        let row =
+            sqlx::query("SELECT price FROM trades WHERE symbol = $1 ORDER BY ts_ms DESC LIMIT 1")
+                .bind(symbol)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(|e| ExchangeError::Internal(format!("last_price: {e}")))?;
         match row {
             Some(r) => {
                 let p: i64 = r.try_get("price").map_err(map_decode)?;
@@ -316,6 +336,55 @@ impl Db {
 
 fn map_decode(e: sqlx::Error) -> ExchangeError {
     ExchangeError::Internal(format!("decode: {e}"))
+}
+
+/// True when the failure is name resolution rather than auth/TLS/schema.
+fn is_resolver_failure(e: &ExchangeError) -> bool {
+    let msg = e.to_string().to_ascii_lowercase();
+    msg.contains("no such host")
+        || msg.contains("failed to lookup address")
+        || msg.contains("name resolution")
+        || msg.contains("name_not_found")
+        || msg.contains("temporary failure")
+}
+
+/// Resolve `host` to an IPv4 address using public DNS-over-HTTPS, for machines
+/// whose local resolver refuses or drops the query (seen with Neon endpoint
+/// hostnames behind ISP routers). Returns None when both resolvers fail.
+async fn resolve_host_doh(host: &str) -> Option<String> {
+    const RESOLVERS: [&str; 2] = [
+        "https://cloudflare-dns.com/dns-query",
+        "https://dns.google/resolve",
+    ];
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .ok()?;
+
+    for endpoint in RESOLVERS {
+        let url = format!("{endpoint}?name={host}&type=A");
+        let resp = client
+            .get(&url)
+            .header("accept", "application/dns-json")
+            .send()
+            .await;
+        let Ok(resp) = resp else { continue };
+        let Ok(json) = resp.json::<serde_json::Value>().await else {
+            continue;
+        };
+        let Some(answers) = json.get("Answer").and_then(|a| a.as_array()) else {
+            continue;
+        };
+        for ans in answers {
+            let is_a = ans.get("type").and_then(|t| t.as_u64()) == Some(1);
+            let data = ans.get("data").and_then(|d| d.as_str()).unwrap_or("");
+            if is_a && data.chars().all(|c| c.is_ascii_digit() || c == '.') && data.contains('.') {
+                return Some(data.to_string());
+            }
+        }
+    }
+    None
 }
 
 fn parse_u128(s: &str) -> ExchangeResult<u128> {
@@ -379,4 +448,3 @@ fn parse_order_status(s: &str) -> ExchangeResult<OrderStatus> {
         _ => Err(ExchangeError::Internal(format!("bad status: {s}"))),
     }
 }
-

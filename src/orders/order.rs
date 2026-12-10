@@ -20,6 +20,7 @@ pub struct Order {
 }
 
 impl Order {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: OrderId,
         user_id: UserId,

@@ -1,5 +1,5 @@
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::response::Response;
 use futures::{SinkExt, StreamExt};
 use serde::Deserialize;
@@ -14,9 +14,17 @@ use crate::events::MarketEvent;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 enum ClientMessage {
-    Subscribe { channel: String, symbol: Option<String> },
-    Unsubscribe { channel: String, symbol: Option<String> },
-    Auth { token: String },
+    Subscribe {
+        channel: String,
+        symbol: Option<String>,
+    },
+    Unsubscribe {
+        channel: String,
+        symbol: Option<String>,
+    },
+    Auth {
+        token: String,
+    },
     Ping,
 }
 
@@ -74,22 +82,22 @@ async fn handle_socket(socket: WebSocket, state: AppState) {
                             Ok(ClientMessage::Subscribe { channel, symbol }) => {
                                 let key = sub_key(&channel, symbol.as_deref());
                                 subs.insert(key.clone());
-                                if channel == "orderbook" {
-                                    if let Some(sym) = &symbol {
-                                        let snap = {
-                                            let engine = state.engine.lock().await;
-                                            engine.snapshot(sym, 20).ok()
+                                if channel == "orderbook"
+                                    && let Some(sym) = &symbol
+                                {
+                                    let snap = {
+                                        let engine = state.engine.lock().await;
+                                        engine.snapshot(sym, 20).ok()
+                                    };
+                                    if let Some(snap) = snap {
+                                        let payload = MarketEvent::OrderbookUpdate {
+                                            symbol: snap.symbol,
+                                            bids: snap.bids,
+                                            asks: snap.asks,
+                                            last_price: snap.last_price,
                                         };
-                                        if let Some(snap) = snap {
-                                            let payload = MarketEvent::OrderbookUpdate {
-                                                symbol: snap.symbol,
-                                                bids: snap.bids,
-                                                asks: snap.asks,
-                                                last_price: snap.last_price,
-                                            };
-                                            if let Ok(s) = serde_json::to_string(&payload) {
-                                                let _ = sender.send(Message::Text(s)).await;
-                                            }
+                                        if let Ok(s) = serde_json::to_string(&payload) {
+                                            let _ = sender.send(Message::Text(s)).await;
                                         }
                                     }
                                 }
@@ -168,4 +176,3 @@ fn is_subscribed(subs: &HashSet<String>, evt: &MarketEvent, user_id: Option<u64>
         }
     }
 }
-

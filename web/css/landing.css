@@ -1,3 +1,77 @@
+.top {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 72px;
+    padding: 0 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 100;
+    mix-blend-mode: difference;
+}
+
+.top .brand {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #fff;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    line-height: 1;
+}
+
+.top .brand .devanagari {
+    color: var(--red);
+    mix-blend-mode: exclusion;
+    font-weight: 800;
+}
+
+.top .links {
+    display: flex;
+    gap: 32px;
+    align-items: center;
+}
+
+.top .links a {
+    font-size: 16px;
+    color: #fff;
+    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    position: relative;
+}
+
+.top .links a::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    width: 0;
+    height: 2px;
+    background: #fff;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.top .links a:hover::after {
+    width: 100%;
+}
+
+.top .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--red);
+    flex-shrink: 0;
+}
+
+.main {
+    padding-top: 72px;
+    min-height: 100vh;
+}
+
 .page1 {
     min-height: 100vh;
     width: 100%;
@@ -95,24 +169,15 @@
     gap: 10px;
 }
 
-.page1 .meta-row .scroll-cue .arrow {
-    width: 36px;
-    height: 2px;
-    background: var(--ink);
-    display: inline-block;
-    position: relative;
+.page1 .meta-row .scroll-cue svg {
+    width: 24px;
+    height: 24px;
+    animation: bounce 2s ease-in-out infinite;
 }
 
-.page1 .meta-row .scroll-cue .arrow::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    top: 50%;
-    width: 9px;
-    height: 9px;
-    border-right: 2px solid var(--ink);
-    border-bottom: 2px solid var(--ink);
-    transform: translateY(-50%) rotate(-45deg);
+@keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(6px); }
 }
 
 .page2 {
@@ -213,6 +278,13 @@
     justify-content: space-between;
     overflow: hidden;
     gap: 30px;
+    text-decoration: none;
+    color: inherit;
+    transition: background-color 0.3s ease;
+}
+
+.page3 .row:hover {
+    background-color: rgba(15, 13, 13, 0.02);
 }
 
 .page3 .row .spark {
@@ -220,6 +292,12 @@
     height: 60px;
     align-self: center;
     justify-self: center;
+}
+
+.page3 .row .row-left {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
 .page3 .row .name {
@@ -236,16 +314,19 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    margin-top: 6px;
     transition: color 0.4s ease;
 }
 
-.page3 .row:hover .name { color: var(--red); }
+.page3 .row:hover .name { color: var(--red); transform: translateX(8px); }
 .page3 .row:hover .symbol-mini { color: var(--ink); }
 
 .page3 .row .quote {
     text-align: right;
     min-width: 320px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
 }
 
 .page3 .row .quote .price {
@@ -259,15 +340,25 @@
 }
 
 .page3 .row .quote .delta {
-    margin-top: 8px;
     font-size: 17px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--mute);
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .page3 .row .quote .delta.up { color: var(--green); }
 .page3 .row .quote .delta.down { color: var(--red); }
+
+.delta-label {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.7;
+}
 
 .page4 {
     width: 100%;
@@ -318,11 +409,19 @@
 
 .marquee .track {
     display: inline-flex;
+    animation: marquee 36s linear infinite;
+    align-items: center;
+    will-change: transform;
+}
+
+.marquee .group {
+    display: inline-flex;
     gap: 80px;
-    animation: marquee 32s linear infinite;
     padding-right: 80px;
     align-items: center;
 }
+
+.marquee:hover .track { animation-play-state: paused; }
 
 .marquee .item {
     font-size: 36px;
@@ -331,6 +430,7 @@
     display: inline-flex;
     align-items: baseline;
     gap: 14px;
+    white-space: nowrap;
 }
 
 .marquee .item .sym { color: var(--ink); font-weight: 700; }
@@ -345,11 +445,54 @@
     background: var(--red);
     border-radius: 50%;
     margin: 0 6px;
+    flex-shrink: 0;
 }
 
 @keyframes marquee {
     from { transform: translateX(0); }
     to { transform: translateX(-50%); }
+}
+
+/* Hairline accent under each market row, revealed on hover. */
+.page3 .row::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    height: 2px;
+    width: 100%;
+    background: var(--red);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.6s var(--ease-out);
+    z-index: 1;
+}
+
+.page3 .row:hover::after { transform: scaleX(1); }
+
+footer.bottom {
+    padding: 80px 6vw 56px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--mute);
+    font-size: 16px;
+    font-weight: 500;
+}
+
+footer.bottom .brand-mark {
+    font-size: 26px;
+    color: var(--ink);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    font-weight: 600;
+}
+
+footer.bottom .brand-mark .devanagari {
+    color: var(--red);
+    font-weight: 800;
 }
 
 @media (max-width: 900px) {
@@ -365,8 +508,11 @@
     .page3 .row { grid-template-columns: 1fr; gap: 14px; }
     .page3 .row .spark { width: 100%; max-width: 320px; }
     .page3 .row .quote { text-align: left; min-width: 0; }
+    .page3 .row .row-left { flex-direction: row; align-items: center; justify-content: space-between; }
+    .marquee .item { font-size: 24px; }
+    .marquee .item .px { font-size: 20px; }
+    .marquee .item .delta { font-size: 16px; }
     nav.top .links a { font-size: 13px; }
-    body { cursor: auto; }
-    .cursor { display: none; }
-    a, button, input, select, .ob-row { cursor: auto; }
+    nav.top { padding: 0 20px; }
+    .page2, .page3, .page4 { padding-left: 20px; padding-right: 20px; }
 }

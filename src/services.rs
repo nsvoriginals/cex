@@ -3,20 +3,28 @@ use crate::engine::{NewOrderRequest, PlaceOrderOutcome};
 use crate::error::ExchangeResult;
 use crate::events::MarketEvent;
 
-pub async fn execute_place(state: &AppState, req: NewOrderRequest) -> ExchangeResult<PlaceOrderOutcome> {
+pub async fn execute_place(
+    state: &AppState,
+    req: NewOrderRequest,
+) -> ExchangeResult<PlaceOrderOutcome> {
     let symbol = req.symbol.clone();
+    // Keep the engine lock while persisting the outcome. Otherwise two
+    // concurrent takers can update the same maker, and the slower database
+    // write could land last with a stale `remaining`/`status`.
     let outcome: PlaceOrderOutcome = {
         let mut engine = state.engine.lock().await;
-        engine.place_order(req)?
-    };
+        let outcome = engine.place_order(req)?;
 
-    state.db.upsert_order(&outcome.order).await?;
-    for maker in &outcome.touched_makers {
-        state.db.upsert_order(maker).await?;
-    }
-    for trade in &outcome.trades {
-        state.db.insert_trade(trade).await?;
-    }
+        state.db.upsert_order(&outcome.order).await?;
+        for maker in &outcome.touched_makers {
+            state.db.upsert_order(maker).await?;
+        }
+        for trade in &outcome.trades {
+            state.db.insert_trade(trade).await?;
+        }
+
+        outcome
+    };
 
     publish_market_updates(state, &symbol, &outcome).await;
 

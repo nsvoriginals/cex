@@ -257,9 +257,11 @@ nav.trade-top .signout:hover {
     top: 0;
     right: 0;
     height: 100%;
+    width: var(--depth, 0%);
     z-index: 0;
     opacity: 0.12;
     pointer-events: none;
+    transition: width 0.45s linear;
 }
 
 #orderbook .ob-row.ask .bar { background: var(--red); }
@@ -326,6 +328,10 @@ nav.trade-top .signout:hover {
     border-left: none; 
     border-bottom: 1px solid var(--line);
 }
+
+#order-form .input-row.muted { opacity: 0.35; }
+
+.feed-row.fresh { background: rgba(15, 13, 13, 0.025); }
 .center-stack .panel:last-child { border-bottom: none; }
 
 #chart-panel { 
@@ -872,11 +878,6 @@ nav.trade-top .signout:hover {
     font-weight: 600;
 }
 
-body.trade .cursor { 
-    mix-blend-mode: difference;
-    pointer-events: none;
-}
-
 /* Scrollbar Styling */
 ::-webkit-scrollbar {
     width: 4px;
@@ -928,9 +929,6 @@ body.trade .cursor {
     #order-form-panel { 
         border-left: none; 
         border-top: 1px solid var(--line); 
-    }
-    .cursor { 
-        display: none; 
     }
     nav.trade-top {
         padding: 0 20px;

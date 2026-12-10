@@ -5,29 +5,59 @@
     --green: #1B6F45;
     --mute: #6E665C;
     --line: #d3ccc0;
+    --cream-rgb: 239, 234, 227;
+    --ink-rgb: 15, 13, 13;
+
+    /* Motion tokens — shared by every transition/animation in the app. */
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+    --speed-fast: 0.18s;
+    --speed-base: 0.3s;
+    --speed-slow: 0.6s;
 }
 
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+@font-face {
+    font-family: 'Manrope';
+    src: url('https://fonts.gstatic.com/s/manrope/v13/xn7d-YHE41ni1InY72qJyhRhdRvH.ttf') format('truetype');
+    font-weight: 200 800;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Noto Sans Devanagari';
+    src: url('https://fonts.gstatic.com/s/notosansdevanagari/v23/NaPecZTIAOhVxoMyOr9n_E7fdMPmIuLm6qR5GLyL.ttf') format('truetype');
+    font-weight: 500 800;
+    font-display: swap;
+}
+
+body {
     font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    color: var(--ink);
-}
-
-html, body {
-    height: 100%;
-    width: 100%;
     background-color: var(--cream);
+    color: var(--ink);
     font-size: 17px;
+    line-height: 1.6;
+    overflow-x: hidden;
 }
 
-body { overflow-x: hidden; }
-
-a { text-decoration: none; color: inherit; }
+a {
+    text-decoration: none;
+    color: inherit;
+    transition: color 0.2s ease;
+}
 
 button {
-    cursor: pointer;
     font-family: inherit;
     background: transparent;
     border: none;
@@ -46,156 +76,162 @@ input, select, textarea {
     font-family: 'Noto Sans Devanagari', 'Manrope', sans-serif;
 }
 
+/* Premium custom cursor — an instant dot plus a lagging ring.
+   White under `difference` keeps both readable on cream (goes dark)
+   and on ink backgrounds (goes light). Hidden until the pointer moves,
+   and driven by event delegation from cursor.js, so it works on every
+   view and every dynamically rendered element.
+
+   The wrapper must NOT create a stacking context (no position, z-index,
+   transform, filter or opacity): it would isolate the dot/ring's blend
+   mode against an empty backdrop and make the cursor invisible on light
+   backgrounds. The stacking order lives on the dot/ring themselves so
+   `difference` blends with the real page underneath. */
 .cursor {
-    height: 18px;
-    width: 18px;
-    border-radius: 50%;
-    position: fixed;
-    background-color: var(--ink);
-    z-index: 999;
+    display: none;
     pointer-events: none;
-    mix-blend-mode: difference;
-    transition: width 0.4s ease, height 0.4s ease, background-color 0.4s ease, border-radius 0.4s ease;
-    top: 0;
-    left: 0;
-    transform: translate(-50%, -50%);
 }
 
-.cursor.large {
-    width: 380px;
-    height: 280px;
-    border-radius: 0;
-    background-color: transparent;
-    background-position: center;
-    background-size: cover;
-    mix-blend-mode: normal;
-}
-
-body { cursor: none; }
-a, button, input, select, .ob-row { cursor: none; }
-
-nav.top {
+.cursor-dot {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 72px;
-    padding: 0 36px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    z-index: 100;
+    top: -5px;
+    left: -5px;
+    z-index: 9999;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #fff;
     mix-blend-mode: difference;
+    will-change: transform;
 }
 
-nav.top .brand {
-    font-size: 26px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: #fff;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 8px;
-    line-height: 1;
-}
-
-nav.top .brand .devanagari {
-    color: var(--red);
-    mix-blend-mode: exclusion;
-    font-weight: 800;
-}
-
-nav.top .links {
-    display: flex;
-    gap: 32px;
-    align-items: center;
-}
-
-nav.top .links a {
-    font-size: 16px;
-    color: #fff;
-    text-transform: uppercase;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-}
-
-nav.top .links a.is-current {
-    border-bottom: 2px solid #fff;
-    padding-bottom: 3px;
-}
-
-nav.top .dot {
-    height: 16px;
-    width: 16px;
+.cursor-ring {
+    position: fixed;
+    top: -17px;
+    left: -17px;
+    z-index: 9999;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
-    background-color: #fff;
+    border: 1.5px solid #fff;
+    mix-blend-mode: difference;
+    opacity: 0.9;
+    will-change: transform, width, height;
+    transition: width var(--speed-base) var(--ease-out),
+                height var(--speed-base) var(--ease-out),
+                margin var(--speed-base) var(--ease-out),
+                opacity var(--speed-fast) ease;
 }
 
-.btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 28px;
-    border-radius: 50px;
-    border: 2px solid var(--ink);
-    font-size: 16px;
-    font-weight: 600;
+.cursor.hover .cursor-dot { width: 6px; height: 6px; top: -3px; left: -3px; }
+.cursor.hover .cursor-ring { width: 56px; height: 56px; top: -28px; left: -28px; opacity: 1; }
+
+.cursor.text .cursor-ring { width: 20px; height: 26px; top: -13px; left: -10px; border-radius: 8px; }
+
+.cursor.press .cursor-ring { width: 26px; height: 26px; top: -13px; left: -13px; }
+
+.cursor.media .cursor-ring {
+    width: 96px;
+    height: 96px;
+    top: -48px;
+    left: -48px;
+    border-color: var(--red);
+    mix-blend-mode: normal;
+    background: rgba(220, 38, 38, 0.06);
+}
+.cursor.media .cursor-dot { opacity: 0; }
+
+.cursor.cursor-hidden {
+    visibility: hidden;
+    opacity: 0;
+}
+
+.cursor.cursor-hidden .cursor-dot,
+.cursor.cursor-hidden .cursor-ring { opacity: 0; }
+
+/* On fine pointers the page hides the OS cursor everywhere, so the custom
+   cursor is consistent across navigation, buttons, inputs and panels. */
+@media (pointer: fine) {
+    * {
+        cursor: none !important;
+    }
+    .cursor {
+        display: block;
+    }
+    .cursor.cursor-hidden {
+        visibility: hidden;
+        opacity: 0;
+    }
+    .cursor.cursor-hidden .cursor-dot,
+    .cursor.cursor-hidden .cursor-ring { opacity: 0; }
+}
+
+/* Focus visible for accessibility */
+:focus-visible {
+    outline: 2px solid var(--red);
+    outline-offset: 3px;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+    html {
+        scroll-behavior: auto;
+    }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
     background: transparent;
-    color: var(--ink);
-    position: relative;
-    overflow: hidden;
-    transition: color 0.3s ease;
-    z-index: 1;
+}
+::-webkit-scrollbar-thumb {
+    background: var(--mute);
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--ink);
 }
 
-.btn::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-color: var(--ink);
-    transform: translateY(101%);
-    transition: transform 0.35s cubic-bezier(0.76, 0, 0.24, 1);
-    z-index: -1;
-    border-radius: 50%;
-}
-
-.btn:hover { color: var(--cream); }
-.btn:hover::after { transform: translateY(0); border-radius: 0; }
-
-.btn.solid {
-    background-color: var(--ink);
-    color: var(--cream);
-}
-
-.btn.solid::after { background-color: var(--red); }
-.btn.solid:hover { color: #fff; }
-
-footer.bottom {
-    padding: 80px 6vw 56px;
-    border-top: 1px solid var(--line);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: var(--mute);
-    font-size: 16px;
-    font-weight: 500;
-}
-
-footer.bottom .brand-mark {
-    font-size: 26px;
-    color: var(--ink);
-    display: inline-flex;
-    align-items: baseline;
-    gap: 8px;
-    font-weight: 600;
-}
-
-footer.bottom .brand-mark .devanagari {
-    color: var(--red);
-    font-weight: 800;
-}
-
+/* Selection */
 ::selection {
     background: var(--red);
     color: var(--cream);
+}
+
+/* Utility */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Page transition overlay — global, driven by app.js. The transition lives
+   on the element itself so both the cover and the reveal animate. */
+.page-transition {
+    position: fixed;
+    inset: 0;
+    background: var(--ink);
+    z-index: 9998;
+    pointer-events: none;
+    transform: translateY(100%);
+    transition: transform var(--speed-slow) var(--ease-in-out);
+    will-change: transform;
+}
+
+.page-transition.active {
+    transform: translateY(0);
 }

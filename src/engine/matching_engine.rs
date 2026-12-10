@@ -52,9 +52,11 @@ pub struct Ticker {
 #[derive(Debug)]
 pub struct MatchingEngine {
     books: HashMap<Symbol, OrderBook>,
+    /// Insertion-ordered list of symbols so API consumers see a stable market
+    /// list instead of `HashMap` iteration order.
+    symbol_order: Vec<Symbol>,
     next_order_id: u128,
     next_trade_id: u128,
-    trade_log: Vec<Trade>,
     tickers: HashMap<Symbol, Ticker>,
 }
 
@@ -65,15 +67,18 @@ impl MatchingEngine {
         S: Into<Symbol>,
     {
         let mut books = HashMap::new();
+        let mut symbol_order = Vec::new();
         for sym in symbols {
             let s: Symbol = sym.into();
-            books.insert(s.clone(), OrderBook::new(s));
+            if books.insert(s.clone(), OrderBook::new(s.clone())).is_none() {
+                symbol_order.push(s);
+            }
         }
         Self {
             books,
+            symbol_order,
             next_order_id: 1,
             next_trade_id: 1,
-            trade_log: Vec::new(),
             tickers: HashMap::new(),
         }
     }
@@ -93,11 +98,14 @@ impl MatchingEngine {
     }
 
     pub fn ticker_snapshot(&self) -> Vec<Ticker> {
-        self.tickers.values().cloned().collect()
+        self.symbol_order
+            .iter()
+            .filter_map(|s| self.tickers.get(s).cloned())
+            .collect()
     }
 
     pub fn symbols(&self) -> Vec<Symbol> {
-        self.books.keys().cloned().collect()
+        self.symbol_order.clone()
     }
 
     pub fn seed_resting_order(&mut self, order: Order) -> ExchangeResult<()> {
@@ -177,8 +185,6 @@ impl MatchingEngine {
             ));
         }
 
-        self.trade_log.extend(trades.iter().cloned());
-
         Ok(PlaceOrderOutcome {
             order: final_order,
             trades,
@@ -228,19 +234,5 @@ impl MatchingEngine {
             asks,
             last_price: book.last_price,
         })
-    }
-
-    pub fn recent_trades(&self, symbol: &str, limit: usize) -> ExchangeResult<Vec<Trade>> {
-        if !self.books.contains_key(symbol) {
-            return Err(ExchangeError::UnknownSymbol(symbol.to_string()));
-        }
-        Ok(self
-            .trade_log
-            .iter()
-            .rev()
-            .filter(|t| t.symbol == symbol)
-            .take(limit)
-            .cloned()
-            .collect())
     }
 }
